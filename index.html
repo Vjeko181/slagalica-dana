@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puzzle dana</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Ideja: kalendarska ploca 7x7 u sredini, upravljanje ispod, sve u jednom stupcu za mobitel. */
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --ink: #1b2430;
+  --muted: #5a6877;
+  --line: #cfd7e0;
+  --accent: #c8312b;
+  --accent-ink: #ffffff;
+  --cell: #f6f8fa;
+  --piece-l: 80%;
+  --piece-ink: #1b2430;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171d; --panel: #1b222b; --ink: #e8edf2; --muted: #9aa8b6; --line: #34404d;
+    --accent: #ef5a52; --accent-ink: #1b0b0a; --cell: #232c37; --piece-l: 40%; --piece-ink: #f3f6f9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171d; --panel: #1b222b; --ink: #e8edf2; --muted: #9aa8b6; --line: #34404d;
+  --accent: #ef5a52; --accent-ink: #1b0b0a; --cell: #232c37; --piece-l: 40%; --piece-ink: #f3f6f9;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pick { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; }
+select, button { font: inherit; color: var(--ink); }
+select { flex: 1 1 0; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--cell); }
+button { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--cell); cursor: pointer; font-weight: 600; }
+button:hover { border-color: var(--ink); }
+button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button[disabled] { opacity: .45; cursor: default; }
+.free-line { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; }
+.free-line b { font-weight: 700; }
+.board-wrap { padding: 10px; }
+svg.board { width: 100%; height: auto; display: block; }
+.cell-bg { fill: var(--cell); stroke: var(--bg); stroke-width: 2; }
+.cell-free { fill: var(--panel); stroke: var(--accent); stroke-width: 4; }
+.cell-txt { font-family: var(--font-body); font-weight: 600; font-size: 15px; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
+.cell-txt.on-piece { fill: var(--piece-ink); }
+.cell-txt.free { font-weight: 700; font-size: 16px; }
+.tag { font-family: var(--font-body); font-size: 9px; font-weight: 700; fill: var(--piece-ink); opacity: .75; }
+.note { margin: 0; color: var(--muted); font-size: .95rem; }
+.note b { color: var(--ink); }
+.status { min-height: 2.6em; margin: 0; }
+.flip { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--accent); color: var(--ink); font-size: .9rem; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nav span { font-variant-numeric: tabular-nums; color: var(--muted); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 10px; max-height: 56vh; overflow-y: auto; padding: 2px; }
+.thumb { padding: 4px; border-radius: 8px; background: var(--cell); border: 2px solid transparent; cursor: pointer; }
+.thumb[aria-current="true"] { border-color: var(--accent); }
+.thumb svg { width: 100%; height: auto; display: block; }
+.thumb small { display: block; text-align: center; color: var(--muted); font-size: .75rem; }
+.hidden { display: none !important; }
+.overlay { position: fixed; inset: 0; background: rgba(10,14,20,.6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; max-width: 400px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.modal h2 { font-family: var(--font-display); margin: 0; font-size: 1.35rem; }
+.modal p { margin: 0; color: var(--muted); }
+.modal .row { justify-content: flex-end; }
+.legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.legend span { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+@media (prefers-reduced-motion: no-preference) { button { transition: border-color .15s, background .15s; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Puzzle dana</h1>
+    <p class="sub">Složi komade tako da ostanu slobodna samo polja današnjeg datuma.</p>
+  </header>
+
+  <section class="card" aria-label="Odabir datuma">
+    <div class="row">
+      <div class="pick">
+        <select id="selDay" aria-label="Dan"></select>
+        <select id="selMonth" aria-label="Mjesec"></select>
+      </div>
+      <button id="btnToday" type="button">Danas</button>
+    </div>
+  </section>
+
+  <p class="free-line" id="freeLine">Učitavam rješenja…</p>
+
+  <section class="card board-wrap" aria-label="Ploča">
+    <svg class="board" id="board" viewBox="0 0 336 336" role="img" aria-label="Kalendarska ploča"></svg>
+  </section>
+
+  <p class="status note" id="status" aria-live="polite"></p>
+
+  <section class="card">
+    <div class="row">
+      <button id="btnHint" class="primary" type="button" disabled>Daj mi hint</button>
+      <button id="btnSolution" type="button" disabled>Pokaži rješenje</button>
+      <button id="btnReset" type="button" class="hidden">Sakrij</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="solCard" aria-label="Rješenja">
+    <div class="nav">
+      <button id="btnPrev" type="button" aria-label="Prethodno rješenje">←</button>
+      <span id="solCount"></span>
+      <button id="btnNext" type="button" aria-label="Sljedeće rješenje">→</button>
+    </div>
+    <p class="note" id="flipNote" style="margin-top:10px"></p>
+    <div class="row" style="margin-top:10px"><button id="btnGallery" type="button">Sva rješenja za ovaj dan</button></div>
+    <div class="gallery hidden" id="gallery"></div>
+  </section>
+
+  <section class="card" aria-label="Oznake komada">
+    <p class="note" style="margin-bottom:8px">Komadi (imena kao u tvom projektu):</p>
+    <div class="legend" id="legend"></div>
+  </section>
+</main>
+
+<div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <h2 id="mTitle">Jesi li siguran?</h2>
+    <p>Rješenje će otkriti sve komade za odabrani dan. Možda ti je dovoljan hint.</p>
+    <div class="row">
+      <button id="mNo" type="button">Ne, probat ću još</button>
+      <button id="mYes" type="button" class="primary">Da, pokaži</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MONTH_LONG = ['siječanj','veljača','ožujak','travanj','svibanj','lipanj','srpanj','kolovoz','rujan','listopad','studeni','prosinac'];
+  var PIECE_NAMES = ['01','02','03','04','05','06','07','08'];
+  var PIECE_HUES = [4, 28, 52, 120, 170, 205, 262, 320];
+  var CELL = 48;
+  var cells = [], data = null;
+  var cur = { m: 1, d: 1, sols: [], idx: 0, hints: 0, revealed: false };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pieceFill(i) { return 'hsl(' + PIECE_HUES[i] + ', 55%, var(--piece-l))'; }
+
+  function decode(s) {
+    var b64 = s.slice(0, 24).replace(/-/g, '+').replace(/_/g, '/');
+    var bin = atob(b64), bits = '';
+    for (var i = 0; i < bin.length; i++) bits += ('00000000' + bin.charCodeAt(i).toString(2)).slice(-8);
+    var grid = [];
+    for (var c = 0; c < 43; c++) grid.push(parseInt(bits.substr(c * 3, 3), 2));
+    return { grid: grid, flips: parseInt(s.slice(24), 16) };
+  }
+
+  function labelFor(ci) {
+    var r = cells[ci][0], c = cells[ci][1];
+    if (r < 2) return MONTHS[r * 6 + c];
+    var n = 0;
+    for (var i = 0; i < ci; i++) if (cells[i][0] >= 2) n++;
+    return String(n + 1);
+  }
+  function freeCellIndexes(m, d) {
+    var mi = -1, di = -1, n = 0;
+    for (var i = 0; i < cells.length; i++) {
+      var r = cells[i][0], c = cells[i][1];
+      if (r < 2 && r * 6 + c === m - 1) mi = i;
+      if (r >= 2) { n++; if (n === d) di = i; }
+    }
+    return [mi, di];
+  }
+
+  /* Crtanje ploce. pieceMap: indeks celije -> indeks komada (ili undefined) */
+  function drawBoard(svg, pieceMap, free, opts) {
+    opts = opts || {};
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var tagged = {};
+    for (var i = 0; i < cells.length; i++) {
+      var x = cells[i][1] * CELL, y = cells[i][0] * CELL;
+      var p = pieceMap ? pieceMap[i] : undefined;
+      var isFree = free.indexOf(i) >= 0;
+      var rect = el('rect', { x: x + 1, y: y + 1, width: CELL - 2, height: CELL - 2, rx: 6, 'class': isFree ? 'cell-free' : 'cell-bg' }, svg);
+      if (p !== undefined && !isFree) rect.setAttribute('style', 'fill:' + pieceFill(p));
+      if (!opts.mini) {
+        var t = el('text', { x: x + CELL / 2, y: y + CELL / 2, 'class': 'cell-txt' + (p !== undefined && !isFree ? ' on-piece' : '') + (isFree ? ' free' : '') }, svg);
+        t.textContent = labelFor(i);
+        if (p !== undefined && !isFree && !tagged[p]) {
+          tagged[p] = true;
+          var g = el('text', { x: x + 6, y: y + 12, 'class': 'tag' }, svg);
+          g.textContent = PIECE_NAMES[p];
+        }
+      }
+    }
+  }
+
+  function setStatus(html) { $('status').innerHTML = html; }
+
+  function render() {
+    var fr = freeCellIndexes(cur.m, cur.d);
+    var n = cur.sols.length;
+    $('freeLine').innerHTML = 'Slobodno ostaje: <b>' + MONTHS[cur.m - 1] + '</b> i <b>' + cur.d + '</b>';
+    var map = null, hintTxt = '';
+    if (cur.revealed && n) {
+      var sol = cur.sols[cur.idx];
+      map = {};
+      for (var i = 0; i < 43; i++) if (fr.indexOf(i) < 0) map[i] = sol.grid[i];
+      $('solCount').textContent = 'Rješenje ' + (cur.idx + 1) + ' od ' + n;
+      var fl = [];
+      for (var p = 0; p < 8; p++) if (sol.flips & (1 << p)) fl.push(PIECE_NAMES[p]);
+      $('flipNote').innerHTML = fl.length ? 'Okreni naopako: ' + fl.map(function (x) { return '<span class="flip">' + x + '</span>'; }).join(' ') : 'Nije potrebno okretati nijedan komad naopako.';
+      setStatus('');
+    } else if (cur.hints > 0 && n) {
+      map = {};
+      var hs = hintPieces();
+      for (var h = 0; h < cur.hints && h < hs.length; h++) {
+        for (var k = 0; k < hs[h].cells.length; k++) map[hs[h].cells[k]] = hs[h].piece;
+      }
+      var names = [];
+      for (var q = 0; q < cur.hints && q < hs.length; q++) names.push('<b>' + PIECE_NAMES[hs[q].piece] + '</b>');
+      setStatus('Hint: komad ' + names.join(' i ') + ' ide ovdje. Taj položaj je u većini mogućih rješenja za ovaj dan.');
+    } else {
+      setStatus(n ? 'Za ovaj datum postoji <b>' + n + '</b> ' + (n === 1 ? 'rješenje' : 'rješenja') + '. Probaj sam, a ako zapneš, uzmi hint.' : '');
+    }
+    drawBoard($('board'), map, fr);
+    $('solCard').classList.toggle('hidden', !cur.revealed);
+    $('btnReset').classList.toggle('hidden', !(cur.revealed || cur.hints > 0));
+    $('btnHint').disabled = !n || cur.revealed;
+    $('btnSolution').disabled = !n || cur.revealed;
+    $('btnHint').textContent = cur.hints === 0 ? 'Daj mi hint' : (cur.hints === 1 ? 'Još jedan hint' : 'Nema više hintova');
+    if (cur.hints >= 2) $('btnHint').disabled = true;
+  }
+
+  /* Hint: najcesci polozaji komada kroz sva rjesenja tog dana, razliciti komadi */
+  function hintPieces() {
+    var fr = freeCellIndexes(cur.m, cur.d), count = {};
+    cur.sols.forEach(function (s) {
+      var by = {};
+      for (var i = 0; i < 43; i++) if (fr.indexOf(i) < 0) (by[s.grid[i]] = by[s.grid[i]] || []).push(i);
+      for (var p in by) { var key = p + ':' + by[p].join(','); count[key] = (count[key] || 0) + 1; }
+    });
+    var arr = Object.keys(count).map(function (k) {
+      var parts = k.split(':');
+      return { piece: +parts[0], cells: parts[1].split(',').map(Number), n: count[k] };
+    });
+    arr.sort(function (a, b) { return b.n - a.n || a.piece - b.piece; });
+    var out = [], seen = {};
+    arr.forEach(function (a) { if (!seen[a.piece] && out.length < 2) { seen[a.piece] = 1; out.push(a); } });
+    return out;
+  }
+
+  /* Ako su trazeni hintovi, prvo se pokazuju rjesenja koja ih sadrze. */
+  function orderByHints() {
+    if (!cur.hints) return;
+    var hs = hintPieces().slice(0, cur.hints);
+    function ok(sol) {
+      return hs.every(function (h) { return h.cells.every(function (c) { return sol.grid[c] === h.piece; }); });
+    }
+    var yes = cur.sols.filter(ok), no = cur.sols.filter(function (x) { return !ok(x); });
+    cur.sols = yes.concat(no);
+  }
+
+  function loadDay(m, d) {
+    cur.m = m; cur.d = d; cur.idx = 0; cur.hints = 0; cur.revealed = false;
+    $('gallery').classList.add('hidden'); $('gallery').innerHTML = '';
+    cur.sols = data ? (data[m + '-' + d] || []).map(decode) : [];
+    render();
+  }
+
+  function buildGallery() {
+    var g = $('gallery'), fr = freeCellIndexes(cur.m, cur.d);
+    g.innerHTML = '';
+    cur.sols.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'thumb'; b.setAttribute('aria-label', 'Rješenje ' + (i + 1));
+      if (i === cur.idx) b.setAttribute('aria-current', 'true');
+      var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 336 336');
+      var map = {};
+      for (var c = 0; c < 43; c++) if (fr.indexOf(c) < 0) map[c] = s.grid[c];
+      drawBoard(svg, map, fr, { mini: true });
+      b.appendChild(svg);
+      var sm = document.createElement('small'); sm.textContent = '#' + (i + 1); b.appendChild(sm);
+      b.addEventListener('click', function () { cur.idx = i; render(); buildGallery(); });
+      g.appendChild(b);
+    });
+  }
+
+  function fillSelectors() {
+    var sd = $('selDay'), sm = $('selMonth');
+    for (var d = 1; d <= 31; d++) { var o = document.createElement('option'); o.value = d; o.textContent = d + '.'; sd.appendChild(o); }
+    for (var m = 1; m <= 12; m++) { var p = document.createElement('option'); p.value = m; p.textContent = MONTH_LONG[m - 1]; sm.appendChild(p); }
+  }
+  function setSelectors(m, d) { $('selDay').value = d; $('selMonth').value = m; }
+  function today() { var t = new Date(); return { m: t.getMonth() + 1, d: t.getDate() }; }
+
+  function buildLegend() {
+    var l = $('legend');
+    PIECE_NAMES.forEach(function (n, i) {
+      var s = document.createElement('span');
+      s.innerHTML = '<i style="background:hsl(' + PIECE_HUES[i] + ',55%,60%)"></i>' + n;
+      l.appendChild(s);
+    });
+  }
+
+  function openModal() { $('overlay').classList.remove('hidden'); $('mNo').focus(); }
+  function closeModal() { $('overlay').classList.add('hidden'); $('btnSolution').focus(); }
+
+  function wire() {
+    $('selDay').addEventListener('change', function () { loadDay(+$('selMonth').value, +$('selDay').value); });
+    $('selMonth').addEventListener('change', function () { loadDay(+$('selMonth').value, +$('selDay').value); });
+    $('btnToday').addEventListener('click', function () { var t = today(); setSelectors(t.m, t.d); loadDay(t.m, t.d); });
+    $('btnHint').addEventListener('click', function () { if (cur.hints < 2) { cur.hints++; render(); } });
+    $('btnSolution').addEventListener('click', openModal);
+    $('mNo').addEventListener('click', closeModal);
+    $('mYes').addEventListener('click', function () { $('overlay').classList.add('hidden'); cur.revealed = true; cur.idx = 0; orderByHints(); render(); $('solCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    $('overlay').addEventListener('click', function (e) { if (e.target === $('overlay')) closeModal(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !$('overlay').classList.contains('hidden')) closeModal();
+      if (cur.revealed && $('overlay').classList.contains('hidden')) {
+        if (e.key === 'ArrowRight') $('btnNext').click();
+        if (e.key === 'ArrowLeft') $('btnPrev').click();
+      }
+    });
+    $('btnReset').addEventListener('click', function () { cur.hints = 0; cur.revealed = false; $('gallery').classList.add('hidden'); render(); });
+    $('btnPrev').addEventListener('click', function () { if (cur.sols.length) { cur.idx = (cur.idx - 1 + cur.sols.length) % cur.sols.length; render(); if (!$('gallery').classList.contains('hidden')) buildGallery(); } });
+    $('btnNext').addEventListener('click', function () { if (cur.sols.length) { cur.idx = (cur.idx + 1) % cur.sols.length; render(); if (!$('gallery').classList.contains('hidden')) buildGallery(); } });
+    $('btnGallery').addEventListener('click', function () {
+      var g = $('gallery');
+      if (g.classList.contains('hidden')) { buildGallery(); g.classList.remove('hidden'); $('btnGallery').textContent = 'Sakrij popis'; }
+      else { g.classList.add('hidden'); $('btnGallery').textContent = 'Sva rješenja za ovaj dan'; }
+    });
+  }
+
+  fillSelectors(); buildLegend(); wire();
+  var t0 = today(); setSelectors(t0.m, t0.d);
+
+  fetch('solutions.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+    cells = j.cells; data = j.data;
+    loadDay(t0.m, t0.d);
+  }).catch(function () {
+    $('freeLine').textContent = 'Rješenja se nisu učitala. Osvježi stranicu.';
+  });
+})();
+</script>
+</body>
+</html>
